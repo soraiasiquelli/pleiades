@@ -135,21 +135,54 @@ if (presetTipo) {
 
 /* ------------------------------------------------------------------
    6. FORMULÁRIO DE CONTATO
-   Sem backend neste momento: confirma o recebimento na própria página.
-   Ao integrar um endpoint, substituir o bloco abaixo pelo envio real.
+   Sem backend: monta a mensagem e abre o WhatsApp. Quem envia é a
+   própria pessoa, tocando em enviar lá.
 ------------------------------------------------------------------ */
+function buildWhatsappUrl({ name, email, company, needs, message }) {
+  const lines = ['Olá, vim pelo site da Pleiades Systems.', '', `Nome: ${name}`, `E-mail: ${email}`];
+  if (company) lines.push(`Empresa: ${company}`);
+  if (needs.length) lines.push(`Tipo de necessidade: ${needs.join(', ')}`);
+  lines.push('', message);
+  return `https://wa.me/5511944007513?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 const contactForm = document.getElementById('contactForm');
 const formStatus = document.getElementById('formStatus');
 
 if (contactForm && formStatus) {
   contactForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!contactForm.checkValidity()) {
+    const value = (id) => contactForm.querySelector(`#${id}`).value.trim();
+    const name = value('name');
+    const email = value('email');
+    const message = value('message');
+
+    if (!name || !email || !message) {
       formStatus.textContent = 'Preencha nome, e-mail e o que você precisa para continuar.';
       return;
     }
-    const name = contactForm.querySelector('#name').value.trim();
-    formStatus.textContent = `Obrigado, ${name.split(' ')[0]}! Recebemos sua mensagem e retornamos em até um dia útil.`;
-    contactForm.reset();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      formStatus.textContent = 'Confira o e-mail. Exemplo: nome@empresa.com.br';
+      return;
+    }
+
+    const needs = Array.from(
+      contactForm.querySelectorAll('input[name="tipo"]:checked'),
+      (input) => input.labels[0].textContent.trim()
+    );
+    const url = buildWhatsappUrl({ name, email, company: value('company'), needs, message });
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Abrir o WhatsApp de novo';
+    link.style.textDecoration = 'underline';
+    formStatus.replaceChildren('Abrimos o WhatsApp. Falta tocar em enviar por lá. ', link);
+
+    // Sem 'noopener' aqui: com ele o retorno é sempre null e não dá para saber se houve bloqueio.
+    const tab = window.open(url, '_blank');
+    if (tab) tab.opener = null;
+    else window.location.href = url;
   });
 }
